@@ -6,8 +6,8 @@
 (defun test-path (path)
   (merge-pathnames path
                    (if (and (find-package :asdf)
-                            (asdf:find-system "cl-quic-kit/tests" nil))
-                       (asdf:system-source-directory "cl-quic-kit/tests")
+                            (asdf:find-system "cl-quic-kit/test" nil))
+                       (asdf:system-source-directory "cl-quic-kit/test")
                        (merge-pathnames "../"
                                         (or *load-truename*
                                             *default-pathname-defaults*)))))

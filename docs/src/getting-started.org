@@ -1,0 +1,5 @@
+#+TITLE: Getting Started
+
+Run =nix run .#test= from the repository to execute the test suite.
+
+Configure the packet-protection backend before constructing a client or processing Initial packets with a server. See [[file:reference/api.org][API]] for the required callbacks and client and server interfaces.

@@ -1,14 +1,16 @@
 {
   description = "Common Lisp QUIC toolkit";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-  inputs.cl-crypto-kit.url = "github:nerima-lisp/cl-crypto-kit/41ed7e90f736591aa1961bc6deb0741c73392a60";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs.orgsite.url = "github:nerima-lisp/orgsite/v0.1.0";
+  inputs.orgsite.inputs.nixpkgs.follows = "nixpkgs";
+  inputs.cl-crypto-kit.url = "github:nerima-lisp/cl-crypto-kit/v0.2.2";
   inputs.cl-tls-kit.url = "github:nerima-lisp/cl-tls-kit/v0.5.2";
   inputs.cl-tls-kit.inputs.cl-crypto-kit.follows = "cl-crypto-kit";
 
-  outputs = { self, nixpkgs, cl-crypto-kit, cl-tls-kit }:
+  outputs = { self, nixpkgs, cl-crypto-kit, cl-tls-kit, orgsite }:
     let
-      systems = [ "x86_64-linux" ];
+      systems = [ "x86_64-linux" "aarch64-darwin" ];
       forEachSystem = f: nixpkgs.lib.genAttrs systems
         (system: f system (import nixpkgs { inherit system; }));
     in {
@@ -17,7 +19,12 @@
           crypto = cl-crypto-kit.packages.${system}.default;
           tls = cl-tls-kit.packages.${system}.default;
         in {
-        bootstrap = pkgs.runCommand "cl-quic-kit-bootstrap-tests" {
+        docs = pkgs.runCommand "cl-quic-kit-docs" {
+          nativeBuildInputs = [ orgsite.packages.${system}.default ];
+        } ''
+          orgsite build ${./docs} "$out"
+        '';
+        default = pkgs.runCommand "cl-quic-kit-bootstrap-tests" {
           nativeBuildInputs = [
             pkgs.sbcl
             pkgs.caddy
@@ -76,10 +83,7 @@
             fi
           }
           trap cleanup EXIT HUP INT TERM
-          sbcl --non-interactive \
-            --eval '(require :asdf)' \
-            --load cl-quic-kit.asd \
-            --eval '(asdf:test-system "cl-quic-kit")'
+          sbcl --script run-tests.lisp
           ${pkgs.caddy}/bin/caddy run --config "$TMPDIR/Caddyfile" \
             --adapter caddyfile > "$TMPDIR/caddy.log" 2>&1 &
           caddy_pid=$!
@@ -187,6 +191,23 @@
           touch "$out"
         '';
       });
+
+      apps = forEachSystem (system: pkgs:
+        let
+          crypto = cl-crypto-kit.packages.${system}.default;
+          tls = cl-tls-kit.packages.${system}.default;
+          test = pkgs.writeShellApplication {
+            name = "cl-quic-kit-test";
+            runtimeInputs = [ pkgs.sbcl ];
+            text = ''
+              export CL_SOURCE_REGISTRY="${tls}/share/common-lisp/source//:${crypto}/share/common-lisp/source//:${pkgs.sbclPackages.alexandria}/:${pkgs.sbclPackages.global-vars}/:${pkgs.sbclPackages.trivial-features}/:${pkgs.sbclPackages.trivial-garbage}/:${pkgs.sbclPackages.bordeaux-threads}/"
+              exec sbcl --script ${self}/run-tests.lisp
+            '';
+          };
+        in {
+          test = { type = "app"; program = "${test}/bin/cl-quic-kit-test"; };
+          default = { type = "app"; program = "${test}/bin/cl-quic-kit-test"; };
+        });
 
       devShells = forEachSystem (system: pkgs:
         let

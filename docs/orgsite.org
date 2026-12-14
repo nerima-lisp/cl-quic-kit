@@ -1,0 +1,9 @@
+#+TITLE: cl-quic-kit
+#+DESCRIPTION: Common Lisp QUIC toolkit
+#+SITE_URL: https://nerima-lisp.github.io/cl-quic-kit/
+#+REPO_URL: https://github.com/nerima-lisp/cl-quic-kit
+
+- [[file:src/index.org][Home]]
+- [[file:src/getting-started.org][Getting Started]]
+- Reference
+  - [[file:src/reference/api.org][API]]

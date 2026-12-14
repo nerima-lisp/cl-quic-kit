@@ -18,9 +18,9 @@
                              (:file "recovery")
                              (:file "client")
                              (:file "server"))))
-  :in-order-to ((test-op (test-op "cl-quic-kit/tests"))))
+  :in-order-to ((test-op (test-op "cl-quic-kit/test"))))
 
-(asdf:defsystem "cl-quic-kit/tests"
+(asdf:defsystem "cl-quic-kit/test"
   :depends-on ("cl-quic-kit")
   :serial t
   :components ((:file "t/run")))
