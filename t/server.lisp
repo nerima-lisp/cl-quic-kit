@@ -3358,8 +3358,20 @@
                       server-connection :type :unidirectional))
                "server stream accept filters by direction")
               (setf server-stream
-                    (cl-quic-kit:quic-connection-accept-stream
-                     server-connection :type :bidirectional))
+                    (loop with deadline = (+ (get-internal-real-time)
+                                             (* 2 internal-time-units-per-second))
+                          while (and (< (get-internal-real-time) deadline)
+                                     (eq (cl-quic-kit:connection-state server-connection)
+                                         :established))
+                          do (cl-quic-kit:client-poll client)
+                             (cl-quic-kit:quic-server-poll server)
+                             (when (cl-quic-kit:quic-connection-accept-stream
+                                    server-connection :type :unidirectional)
+                               (error "server stream accept did not filter by direction"))
+                             (let ((stream (cl-quic-kit:quic-connection-accept-stream
+                                            server-connection :type :bidirectional)))
+                               (when stream (return stream)))
+                             (sleep 0.001)))
               (check
                (and server-stream
                     (not (cl-quic-kit:stream-local-p server-stream)))
@@ -3779,8 +3791,18 @@
                   (cl-quic-kit:client-poll client)
                   (cl-quic-kit:quic-server-poll server)
                   (let ((server-stream
-                         (cl-quic-kit:quic-connection-accept-stream
-                          first-connection)))
+                         (or (loop with deadline = (+ (get-internal-real-time)
+                                                  (* 2 internal-time-units-per-second))
+                               while (and (< (get-internal-real-time) deadline)
+                                          (eq (cl-quic-kit:connection-state first-connection)
+                                              :established))
+                               do (cl-quic-kit:client-poll client)
+                                  (cl-quic-kit:quic-server-poll server)
+                                  (let ((stream (cl-quic-kit:quic-connection-accept-stream
+                                                 first-connection)))
+                                    (when stream (return stream)))
+                                  (sleep 0.001))
+                             (error "shutdown did not receive the peer stream"))))
                     (multiple-value-bind (received fin-p)
                         (cl-quic-kit:quic-connection-read-stream
                          first-connection server-stream)
